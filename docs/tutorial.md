@@ -72,7 +72,7 @@ declare global {
       get_balance: (tokenId?: string) => Promise<string>;
       get_change_address: () => Promise<string>;
       get_used_addresses: () => Promise<string[]>;
-      get_utxos: (params?: any) => Promise<Box[]>;
+      get_utxos: () => Promise<Box[]>;
       get_current_height: () => Promise<number>;
       sign_tx: (tx: any) => Promise<any>;
       submit_tx: (tx: any) => Promise<string>;
@@ -149,16 +149,12 @@ export class WalletManager {
     return this.state;
   }
 
-  async getBoxes(amount?: string): Promise<Box[]> {
+  async getBoxes(): Promise<Box[]> {
     if (!this.state.connected) {
       throw new Error("Wallet not connected");
     }
 
-    const boxes = await window.ergo.get_utxos(
-      amount ? { amount } : undefined
-    );
-    
-    return boxes;
+    return await window.ergo.get_utxos();
   }
 
   async signAndSubmit(unsignedTx: any): Promise<string> {
@@ -425,7 +421,7 @@ Create `index.html`:
     </div>
     <div class="form-group">
       <label>Amount (ERG)</label>
-      <input type="number" id="amount" placeholder="1.0" step="0.001" min="0.001">
+      <input type="number" id="amount" placeholder="1.0" step="0.000000001" min="0.001">
     </div>
     <button id="send-btn">Send ERG</button>
     <p id="send-result" class="hidden"></p>
@@ -464,6 +460,7 @@ Create `index.html`:
 Create `src/main.ts`:
 
 ```typescript
+import { undecimalize } from "@fleet-sdk/common";
 import { WalletManager } from "./wallet";
 import { buildTransfer, buildMintToken } from "./transactions";
 
@@ -548,20 +545,23 @@ sendBtn.addEventListener("click", async () => {
     sendResult.classList.add("hidden");
 
     const recipient = recipientInput.value.trim();
-    const amountErg = parseFloat(amountInput.value);
-
-    if (!recipient || !amountErg) {
-      throw new Error("Please fill in all fields");
+    const amount = amountInput.value.trim();
+    if (!recipient || !amount) {
+      throw new Error("Please enter a recipient and an amount");
     }
-
-    // Convert ERG to nanoErg
-    const amountNanoErg = Math.floor(amountErg * 1_000_000_000).toString();
+    if (!/^\d+(?:\.\d{1,9})?$/.test(amount)) {
+      throw new Error("Enter an ERG amount with up to 9 decimal places");
+    }
+    const amountNanoErg = undecimalize(amount, 9).toString();
+    if (BigInt(amountNanoErg) < 1000000n) {
+      throw new Error("Enter at least 0.001 ERG");
+    }
 
     // Get current state
     const state = wallet.getState();
     
-    // Get input boxes
-    const boxes = await wallet.getBoxes(amountNanoErg);
+    // Let the builder select inputs for both the payment and the fee.
+    const boxes = await wallet.getBoxes();
     
     if (boxes.length === 0) {
       throw new Error("Insufficient funds");
