@@ -163,31 +163,22 @@ For TypeScript projects, configure your `tsconfig.json`:
 
 ### Step 1: Create the script file
 
-Create a new file called `first-transaction.ts`:
+Create a new file called `first-transaction.cjs`:
 
-```typescript
-import { 
-  TransactionBuilder, 
-  OutputBuilder,
-  SAFE_MIN_BOX_VALUE 
-} from "@fleet-sdk/core";
+```javascript
+const { TransactionBuilder, OutputBuilder, SAFE_MIN_BOX_VALUE } = require("@fleet-sdk/core");
 
 // Example: Build a simple transaction structure
 function buildSimpleTransaction() {
-  // Sample input box (in real apps, fetch from wallet or explorer)
-  const mockInput = {
-    boxId: "e56847ed19b3dc6b72828fcfb992fdf7310828cf291221269b7ffc72fd66706e",
-    value: "1000000000", // 1 ERG in nanoErg
-    assets: [],
-    ergoTree: "0008cd03a621f820dbed198b42a2dca799a571911f2dabbd2e4d441c9aad558da63f084d",
-    creationHeight: 1000000,
-    additionalRegisters: {},
-    index: 0,
-    transactionId: "9148408c04c2e38a6402a7950d6157730fa7d49e9ab3b9cadec481d7769918e9"
-  };
-
   const recipientAddress = "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j";
   const changeAddress = "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j";
+
+  // Create a deterministic example input worth 1 ERG for this offline build.
+  const mockInput = new OutputBuilder(1000000000n, changeAddress)
+    .setCreationHeight(1000000)
+    .build()
+    .toBox("00".repeat(32), 0)
+    .toPlainObject("EIP-12");
 
   // Build the transaction
   const unsignedTx = new TransactionBuilder(1000000)
@@ -210,13 +201,12 @@ function buildSimpleTransaction() {
 buildSimpleTransaction();
 ```
 
-### Step 2: Run with ts-node
+### Step 2: Run with Node.js
 
-Install ts-node and run:
+From the project directory, run:
 
 ```bash
-npm install -D ts-node typescript @types/node
-npx ts-node first-transaction.ts
+node first-transaction.cjs
 ```
 
 ### Step 3: Expected output
@@ -224,7 +214,7 @@ npx ts-node first-transaction.ts
 ```
 ✅ Transaction built successfully!
 Inputs: 1
-Outputs: 2
+Outputs: 3
 ```
 
 ## Browser Integration
